@@ -101,6 +101,11 @@ export const REVIEWED_PACKAGE_SCRIPTS: Readonly<Record<string, ReviewedScriptSpe
     category: "db",
     supportsArgForwarding: true,
   },
+  "verify:migration-rehearsal": {
+    command: "node --import tsx scripts/migration-rehearsal.ts",
+    category: "db",
+    supportsArgForwarding: true,
+  },
   "check:openapi": {
     command: "tsx scripts/generate-agent-openapi.ts",
     category: "quality",
@@ -265,6 +270,16 @@ export const REVIEWED_PACKAGE_SCRIPTS: Readonly<Record<string, ReviewedScriptSpe
   },
   "verify:release-readiness": {
     command: "node --import tsx scripts/verify-release-readiness.ts",
+    category: "release",
+    supportsArgForwarding: true,
+  },
+  "report:support-bundle": {
+    command: "tsx scripts/report-support-bundle.ts",
+    category: "release",
+    supportsArgForwarding: true,
+  },
+  "report:rollback-readiness": {
+    command: "tsx scripts/report-rollback-readiness.ts",
     category: "release",
     supportsArgForwarding: true,
   },

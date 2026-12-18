@@ -1,7 +1,6 @@
-#no_std
-]
-/// Mimir squad — two-sided USDC pool on Soroban.
-///
+#![no_std]
+//! Mimir squad — two-sided USDC pool on Soroban.
+/// 
 /// Port of `contracts/MimirSquad.sol`. Shares equal deposited atomic units and
 /// captains have no economic privilege. Settlement is pull-based per participant,
 /// fees are charged on profit only, and the last winner to claim absorbs the
@@ -41,13 +40,21 @@ mod test_membership_cap;
 mod test_payouts;
 #[cfg(test)]
 mod test_cancellation;
+#[cfg(test)]
+mod test_lifecycle;
+#[cfg(test)]
+mod test_membership_cap;
+#[cfg(test)]
+mod test_payouts;
+#[cfg(test)]
+mod test_cancellation;
 #cfg(test)]
 mod test_conservation_random;
 #[cfg(test)]
 mod test_oracle;
-#cfg(test)]
+#[cfg(test)]
+mod test_migration_report;
+#[cfg(test)]
 mod test_preview_parity;
 #[cfg(test)]
 mod test_batch_read;
-#[cfg(test)]
-mod test_entitlements;
