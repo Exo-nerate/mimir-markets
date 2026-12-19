@@ -4,11 +4,11 @@
 //! Per-claim and per-address rows live in persistent storage.
 
 use soroban_sdk::{contracttype, Address, Env, Vec};
-
 use crate::types::{
     Challenger, ChallengerPage, Claim, ClaimHistoryHead, ClaimTransition, Error, FeePolicy,
     FeeRecipientClass, PendingFeePolicy, PendingOracle,
     RematchStatus, Verdict,
+
 };
 
 /// Maximum number of addresses accepted by [`get_withdrawable_batch`].
@@ -59,6 +59,7 @@ pub enum DataKey {
     Verdict(u64),
     /// Pull-payment fallback for failed payout pushes.
     Withdrawable(Address),
+
     /// Lifetime fees already pulled by one recipient (monotonic).
     ClaimedFees(Address),
     /// Accrued platform fees per recipient.
@@ -703,6 +704,7 @@ pub fn claim_history_entry(env: &Env, id: u64, seq: u32) -> Option<ClaimTransiti
             .extend_ttl(&key, BUMP_THRESHOLD, BUMP_EXTEND);
     }
     entry
+
 }
 
 pub fn set_claim_history_entry(env: &Env, entry: &ClaimTransition) {
@@ -711,4 +713,5 @@ pub fn set_claim_history_entry(env: &Env, entry: &ClaimTransition) {
     env.storage()
         .persistent()
         .extend_ttl(&key, BUMP_THRESHOLD, BUMP_EXTEND);
+
 }

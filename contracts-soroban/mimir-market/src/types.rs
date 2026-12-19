@@ -806,4 +806,5 @@ pub enum Error {
     /// The required payout rounding policy is unsupported. Use a supported
     /// preview version before submitting a pull; no funds or state are changed.
     UnsupportedRoundingPolicyVersion = 51,
+
 }

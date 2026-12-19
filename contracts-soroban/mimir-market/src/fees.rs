@@ -1,7 +1,6 @@
 //! Payout arithmetic. The mirror of this lives in `lib/fees.ts`.
 
 use soroban_sdk::{Address, Env, Symbol, Vec};
-
 use crate::escrow;
 use crate::events;
 use crate::storage;
@@ -529,4 +528,5 @@ mod tests {
         assert_eq!(quote_fees(100, 100, &fees).unwrap(), (100, 0));
         assert_eq!(quote_fees(100, 90, &fees).unwrap(), (90, 0));
     }
+
 }

@@ -3,8 +3,8 @@
 use soroban_sdk::{Address, Env};
 
 use crate::escrow;
-use crate::events;
 use crate::fees;
+use crate::events;
 use crate::storage;
 use crate::types::{Error, FeePolicy, PendingFeePolicy, PendingOracle, FEE_TIMELOCK_SECONDS, MAX_TOTAL_FEE_BPS, ORACLE_TIMELOCK_SECONDS};
 

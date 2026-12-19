@@ -7,15 +7,14 @@ use crate::admin;
 use crate::claim_history;
 use crate::claims;
 use crate::escrow;
-use crate::fees;
 use crate::resolve;
 use crate::storage;
+use crate::fees;
 use crate::types::{
-    Challenger, ChallengerPage, Claim, ClaimFeeView, ClaimHistoryPage, ClaimStatement, CreateParams, Error, FeeClassLiability,
-    FeeLiabilitySummary, FeePolicy, FeeRecipientClass,
-    FeePolicyCompatibility, MarketConfig, PayoutPreview, PayoutQuote, PendingFeePolicy, PendingOracle, PlatformStats,
-    ResolutionExpirationPolicy, Verdict, VersionedPayoutQuote,
-    WinnerSide, ContractLimits, ClaimPreflight, FEE_TIMELOCK_SECONDS, LIMITS_VERSION_V1, MAX_BATCH_SIZE,
+    Challenger, ChallengerPage, Claim, ClaimFeeView, ClaimHistoryPage, ClaimPreflight, ClaimStatement, ContractLimits,
+    CreateParams, Error, FeeClassLiability, FeeLiabilitySummary, FeePolicy, FeePolicyCompatibility,
+    FeeRecipientClass, MarketConfig, PayoutPreview, PayoutQuote, PendingFeePolicy, PendingOracle, PlatformStats,
+    ResolutionExpirationPolicy, Verdict, VersionedPayoutQuote, WinnerSide, FEE_TIMELOCK_SECONDS, LIMITS_VERSION_V1, MAX_BATCH_SIZE,
     MAX_CHALLENGERS, MAX_CLAIM_METADATA_BYTES, MAX_INVITE_KEY_BYTES, MAX_METADATA_BYTES,
     MAX_TOTAL_FEE_BPS, ORACLE_TIMELOCK_SECONDS,
 };
