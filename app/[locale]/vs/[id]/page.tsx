@@ -73,7 +73,6 @@ import {
 } from "@/lib/mockVsCreate";
 import { SAMPLE_VS } from "@/lib/sampleVs";
 import { useCountdown } from "@/lib/hooks";
-import { deriveVsProgressStep } from "@/lib/vs-progress";
 import {
   getStoredPrivateInviteKey,
   rememberPrivateInviteKey,
@@ -391,7 +390,6 @@ function buildDesignPreviewRematchChain(
 
 type ProgressBarProps = {
   canonicalState: string;
-  deadline?: number | null;
   visualStepIndex?: number | null;
   interactive?: boolean;
   onStepSelect?: (index: number) => void;
@@ -399,7 +397,6 @@ type ProgressBarProps = {
 
 function ProgressBar({
   canonicalState,
-  deadline = null,
   visualStepIndex = null,
   interactive = false,
   onStepSelect,
@@ -413,13 +410,23 @@ function ProgressBar({
   ];
   const total = steps.length;
 
-  const stepIndex = deriveVsProgressStep({
-    canonicalState,
-    deadline,
-    visualStepIndex,
-  });
+  const stepIndexFromState =
+    canonicalState === "open"
+      ? 0
+      : canonicalState === "accepted"
+        ? 1
+        : canonicalState === "resolved"
+          ? 3
+          : canonicalState === "cancelled"
+            ? -1
+            : 0;
 
-  if (stepIndex === -1) {
+  const stepIndex =
+    typeof visualStepIndex === "number" && visualStepIndex >= 0 && visualStepIndex <= 3
+      ? visualStepIndex
+      : stepIndexFromState;
+
+  if (canonicalState === "cancelled" || stepIndexFromState === -1) {
     return null;
   }
 
@@ -1597,7 +1604,6 @@ export default function VSDetailPage() {
           <AnimatedItem>
             <ProgressBar
               canonicalState={isSampleVS ? display.state : vs.state}
-              deadline={isSampleVS ? display.deadline : vs.deadline}
               visualStepIndex={isSampleVS ? designLifecycleStep : null}
               interactive={isSampleVS}
               onStepSelect={

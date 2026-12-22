@@ -6,7 +6,7 @@ import {
   scopeOf,
   scopesForPaths,
   type Scope,
-} from "../../lib/ci/path-scope";
+} from "./path-scope";
 
 function scopedTiers(scope: Scope): string[] {
   assert.equal(scope.kind, "scoped", `expected scoped, got ${scope.kind}`);

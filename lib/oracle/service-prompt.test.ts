@@ -7,7 +7,7 @@ import {
   runOracleService,
   type OracleServiceInput,
   type OracleServiceLlm,
-} from "../../lib/oracle/service-prompt";
+} from "./service-prompt";
 import { INJECTION_GUARD, fenceUntrusted } from "@/lib/prompt-safety";
 
 const baseInput: OracleServiceInput = {

@@ -42,12 +42,10 @@ function getStorage(): StorageLike | null {
 /**
  * Parse a serialized read-state payload into a sane map. Any malformed
  * entry is dropped instead of throwing, so a corrupted store never breaks the
- * hub. Payloads exceeding {@link READ_STATE_MAX_PAYLOAD_CHARS} are rejected,
- * and maps with more than {@link READ_STATE_MAX_ENTRIES} valid entries are
- * trimmed to the most recent timestamps.
+ * hub.
  */
 export function parseReadState(raw: string | null | undefined): ReadStateMap {
-  if (!raw || raw.length > READ_STATE_MAX_PAYLOAD_CHARS) return {};
+  if (!raw) return {};
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -57,20 +55,12 @@ export function parseReadState(raw: string | null | undefined): ReadStateMap {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return {};
   }
-  const entries: Array<[string, number]> = [];
+  const out: ReadStateMap = {};
   for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
     if (typeof key !== "string" || key.length === 0) continue;
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
       continue;
     }
-    entries.push([key, value]);
-  }
-  if (entries.length > READ_STATE_MAX_ENTRIES) {
-    entries.sort((a, b) => b[1] - a[1]);
-    entries.length = READ_STATE_MAX_ENTRIES;
-  }
-  const out: ReadStateMap = {};
-  for (const [key, value] of entries) {
     out[key] = value;
   }
   return out;

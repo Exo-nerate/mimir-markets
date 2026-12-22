@@ -21,8 +21,6 @@
  *   `dismissSigningRecovery`) or opts into a retry.
  */
 
-import { createCryptoRandomUuid } from "./crypto-random-id";
-
 export const WALLET_SIGNING_STORAGE_KEY = "mimir:wallet-signing-coordinator:v1";
 export const WALLET_SIGNING_CHANNEL_NAME = "mimir:wallet-signing-coordinator";
 export const WALLET_SIGNING_DEFAULT_LEASE_TTL_MS = 30_000;
@@ -428,8 +426,12 @@ function blockMessageFor(
   }
 }
 
-function defaultId(prefix: string): string {
-  return `${prefix}-${createCryptoRandomUuid()}`.slice(0, MAX_ID_LENGTH);
+function defaultId(prefix: string, nowMs: number): string {
+  const randomUuid =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${nowMs}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${randomUuid}`.slice(0, MAX_ID_LENGTH);
 }
 
 function resolveBrowserStorage(): WalletSigningStorage | null {
@@ -493,9 +495,9 @@ export function createWalletSigningCoordinator(
   );
   const tabId = isSafeIdentifier(options.tabId)
     ? options.tabId
-    : defaultId("tab");
+    : defaultId("tab", now());
   const createOperationId =
-    options.createOperationId ?? (() => defaultId("op"));
+    options.createOperationId ?? (() => defaultId("op", now()));
 
   const storage: WalletSigningStorage | null =
     "storage" in options ? (options.storage ?? null) : resolveBrowserStorage();
@@ -993,7 +995,7 @@ export function createWalletSigningCoordinator(
     const rawOpId = createOperationId();
     const operationId = isSafeIdentifier(rawOpId)
       ? rawOpId
-      : defaultId("op");
+      : defaultId("op", currentTime);
 
     const record: WalletSigningOperationRecord = {
       operationId,
