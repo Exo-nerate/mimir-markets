@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useId } from "react";
+import { forwardRef } from "react";
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -9,17 +9,13 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, mono, dot, className = "", id, ...props }, ref) => {
-    const generatedId = useId();
-    const inputId = id ?? generatedId;
-
+  ({ label, mono, dot, className = "", ...props }, ref) => {
     return (
       <div>
         {label && (
-          <label className="label" htmlFor={inputId}>
+          <label className="label">
             {dot && (
               <span
-                aria-hidden="true"
                 className="inline-block w-2 h-2 rounded-full mr-2 align-middle"
                 style={{ background: dot }}
               />
@@ -31,7 +27,6 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           className={`input ${mono ? "font-mono text-xs" : ""} ${className}`}
           {...props}
-          id={inputId}
         />
       </div>
     );

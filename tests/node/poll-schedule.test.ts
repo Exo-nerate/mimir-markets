@@ -7,15 +7,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  getNextPollDelay,
-  MAX_POLL_INTERVAL_MS,
-  MIN_POLL_INTERVAL_MS,
-} from "../../lib/poll-schedule";
+import { getNextPollDelay } from "../../lib/poll-schedule";
+import { MAX_POLL_INTERVAL_MS } from "../../lib/pollingSchedule";
 
 test("positive: no failures keeps the base interval", () => {
-  assert.equal(MIN_POLL_INTERVAL_MS, 5_000);
-  assert.equal(MAX_POLL_INTERVAL_MS, 60_000);
   assert.equal(getNextPollDelay(10_000, 0), 10_000);
 });
 

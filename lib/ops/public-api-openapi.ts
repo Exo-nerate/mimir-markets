@@ -135,7 +135,6 @@ export const PUBLIC_READ_PATHS = [
   "/api/capabilities",
   "/api/vs",
   "/api/vs/{id}",
-  "/api/vs/{id}/activity",
   "/api/vs/{id}/reasoning",
   "/api/vs/user/{address}",
   "/api/challenge-opportunities",
@@ -189,16 +188,6 @@ export const PUBLIC_ENDPOINT_METADATA: Record<PublicReadPath, PublicEndpointMeta
     responseSchemaName: "VSDetailResponse",
     statuses: [200, 400, 404, 429, 500],
   },
-  "/api/vs/{id}/activity": {
-    path: "/api/vs/{id}/activity",
-    operationId: "listVsActivity",
-    summary: "List a claim's created, challenged, and resolved contract events.",
-    cacheControl: `${VS_CACHE_HEADERS["Cache-Control"]} (public) | private, no-store (with x-invite-key)`,
-    rateLimited: true,
-    rateLimitRouteKey: "/api/vs/[id]/activity",
-    responseSchemaName: "VSActivityResponse",
-    statuses: [200, 400, 404, 429, 500, 503],
-  },
   "/api/vs/{id}/reasoning": {
     path: "/api/vs/{id}/reasoning",
     operationId: "getVsReasoningTimeline",
@@ -213,10 +202,9 @@ export const PUBLIC_ENDPOINT_METADATA: Record<PublicReadPath, PublicEndpointMeta
     operationId: "listUserVs",
     summary: "List public VS claims where the Stellar address is creator or challenger.",
     cacheControl: VS_CACHE_HEADERS["Cache-Control"],
-    rateLimited: true,
-    rateLimitRouteKey: "/api/vs/user/[address]",
+    rateLimited: false,
     responseSchemaName: "VSUserFeedResponse",
-    statuses: [200, 400, 429, 500],
+    statuses: [200, 400, 500],
   },
   "/api/challenge-opportunities": {
     path: "/api/challenge-opportunities",
@@ -322,7 +310,6 @@ const INVITE_KEY_REGEX_SOURCE = INVITE_KEY_PATTERN.source;
 const CLAIM_STATES = ["open", "accepted", "resolved", "cancelled"] as const;
 const WINNER_SIDES = ["creator", "challengers", "draw", "unresolvable", ""] as const;
 const VISIBILITIES = ["public", "private"] as const;
-const ACTIVITY_KINDS = ["created", "challenged", "resolved"] as const;
 const FRESHNESS_SOURCES: readonly VSCacheFreshnessSource[] = ["index", "contract"];
 const FRESHNESS_STATUSES: readonly VSCacheFreshnessStatus[] = ["live", "cached", "stale"];
 const REASONING_TRACKS = ["classic", "philosopher", "oracle", "external"] as const;
@@ -537,26 +524,6 @@ export function buildPublicApiSchemas(): Record<string, Record<string, unknown>>
           },
         },
       },
-    },
-  };
-
-  const VSActivityRow: Record<string, unknown> = {
-    type: "object",
-    description: "A claim lifecycle event read from Soroban (`lib/server/contract-activity.ts::ActivityRow`).",
-    required: ["kind", "claimId", "actor", "stakeUsdc", "txHash", "ledger", "at"],
-    additionalProperties: false,
-    properties: {
-      kind: { type: "string", enum: [...ACTIVITY_KINDS] },
-      claimId: { type: "integer", minimum: 1 },
-      actor: { type: "string", description: "Creator or challenger strkey. Empty for `resolved`, which logs no actor." },
-      stakeUsdc: { type: "number", minimum: 0, description: "Display USDC staked. Only meaningful for `challenged`." },
-      txHash: { type: "string", description: "Transaction that emitted the event." },
-      ledger: { type: "integer", minimum: 0 },
-      at: { type: "integer", minimum: 0, description: "Ledger close time in unix seconds." },
-      category: { type: "string", description: "Present on `created`." },
-      winnerSide: { type: "integer", minimum: 1, maximum: 4, description: "Present on `resolved`: 1 creator, 2 challengers, 3 draw, 4 unresolvable." },
-      confidence: { type: "integer", minimum: 0, maximum: 100, description: "Present on `resolved`: verdict confidence." },
-      summary: { type: "string", maxLength: 180, description: "Present on `resolved`: truncated oracle reasoning." },
     },
   };
 
@@ -1172,16 +1139,6 @@ export function buildPublicApiSchemas(): Record<string, Record<string, unknown>>
         cache: VSCacheFreshness,
       },
     },
-    VSActivityRow,
-    VSActivityResponse: {
-      type: "object",
-      description: "Response payload for `GET /api/vs/{id}/activity`.",
-      required: ["rows"],
-      additionalProperties: false,
-      properties: {
-        rows: { type: "array", items: VSActivityRow },
-      },
-    },
     ReasoningEvidenceRef,
     ReasoningFeedItem,
     ReasoningFeedResponse,
@@ -1342,39 +1299,6 @@ export function buildPublicEndpointExamples(): PublicEndpointExample[] {
       cache: exampleFreshness("contract", 1),
     },
     headers: { "Cache-Control": "private, no-store" },
-  };
-
-  // /api/vs/{id}/activity
-  const vsActivityOk: PublicEndpointExample = {
-    path: "/api/vs/{id}/activity",
-    status: 200,
-    name: "vsActivity",
-    summary: "Retained contract events for claim 42, newest first.",
-    schemaName: "VSActivityResponse",
-    body: {
-      rows: [
-        {
-          kind: "challenged",
-          claimId: 42,
-          actor: SYNTHETIC_WALLETS.operator,
-          stakeUsdc: 25,
-          txHash: "b2".repeat(32),
-          ledger: 1_200_360,
-          at: EXAMPLE_TIMESTAMP_S - 1_800,
-        },
-        {
-          kind: "created",
-          claimId: 42,
-          actor: SYNTHETIC_WALLETS.owner,
-          stakeUsdc: 0,
-          txHash: "a1".repeat(32),
-          ledger: 1_200_000,
-          at: EXAMPLE_TIMESTAMP_S - 3_600,
-          category: "crypto",
-        },
-      ],
-    },
-    headers: { ...VS_CACHE_HEADERS, Vary: "x-invite-key" },
   };
 
   // 3. /api/vs/{id}/reasoning
@@ -1678,14 +1602,6 @@ export function buildPublicEndpointExamples(): PublicEndpointExample[] {
     apiErrorExample("/api/vs/{id}", "inviteRateLimited", "Rate limit exceeded while probing `?invite=` keys.", "rate_limited", "ip limit exceeded; retry in 60s"),
     apiErrorExample("/api/vs/{id}", "internalError", "Unhandled claim detail error.", "internal_error", "Unable to load VS"),
 
-    // /api/vs/{id}/activity
-    vsActivityOk,
-    apiErrorExample("/api/vs/{id}/activity", "invalidInviteKey", "Path `{id}` is not a positive integer or `x-invite-key` is malformed.", "invalid_request", "Invalid invite key", { field: "x-invite-key", headers: { "Cache-Control": "no-store" } }),
-    apiErrorExample("/api/vs/{id}/activity", "notFound", "Claim does not exist, or is private and no matching `x-invite-key` was sent.", "not_found", "VS not found", { headers: { "Cache-Control": "no-store" } }),
-    apiErrorExample("/api/vs/{id}/activity", "rateLimited", "Public read rate limit exceeded.", "rate_limited", "ip limit exceeded; retry in 60s", { headers: { "Cache-Control": "no-store" } }),
-    apiErrorExample("/api/vs/{id}/activity", "internalError", "Unhandled activity read error.", "internal_error", "Unable to load VS activity", { headers: { "Cache-Control": "no-store" } }),
-    apiErrorExample("/api/vs/{id}/activity", "scanFailed", "Soroban RPC could not be scanned for events.", "upstream_unavailable", "VS activity is temporarily unavailable", { headers: { "Cache-Control": "no-store" } }),
-
     // /api/vs/{id}/reasoning
     reasoningFeedOk,
     reasoningInvalidId,
@@ -1694,7 +1610,6 @@ export function buildPublicEndpointExamples(): PublicEndpointExample[] {
     // /api/vs/user/{address}
     vsUserOk,
     apiErrorExample("/api/vs/user/{address}", "invalidAddress", "Path `{address}` is not a valid Stellar `G…` or `C…` strkey, or `refresh` is not `1`.", "invalid_request", "Invalid address", { field: "address" }),
-    apiErrorExample("/api/vs/user/{address}", "rateLimited", "Public read or forced-refresh (`?refresh=1`) rate limit exceeded.", "rate_limited", "ip limit exceeded; retry in 60s"),
     apiErrorExample("/api/vs/user/{address}", "internalError", "Unhandled user VS feed error.", "internal_error", "Unable to load user VS"),
 
     // /api/challenge-opportunities
@@ -1932,37 +1847,6 @@ export function buildPublicOpenApiDocument(): YamlValue {
         responses: buildResponsesForPath("/api/vs/{id}", examples, schemas),
       },
     },
-    "/api/vs/{id}/activity": {
-      get: {
-        operationId: PUBLIC_ENDPOINT_METADATA["/api/vs/{id}/activity"].operationId,
-        summary: PUBLIC_ENDPOINT_METADATA["/api/vs/{id}/activity"].summary,
-        description: [
-          "Returns the claim's lifecycle events, newest first, as read from the Soroban RPC event window. That window is rolling (about a week on Testnet), so an empty or partial list does not mean the claim has no older history.",
-          "",
-          "Private claims need their key in the `x-invite-key` header (not `?invite=`) and answer with `Cache-Control: private, no-store`; without a matching key they return the same 404 `not_found` as a claim that does not exist. A failed event scan returns 503 `upstream_unavailable`, never an empty list.",
-        ].join("\n"),
-        "x-mimir-cache-control": PUBLIC_ENDPOINT_METADATA["/api/vs/{id}/activity"].cacheControl,
-        "x-mimir-access-tier": "public_read",
-        "x-mimir-rate-limit-route": "/api/vs/[id]/activity",
-        parameters: [
-          {
-            name: "id",
-            in: "path",
-            required: true,
-            description: "Positive integer claim ID (`parsePositiveIntegerParam`).",
-            schema: { type: "integer", minimum: 1 },
-          },
-          {
-            name: "x-invite-key",
-            in: "header",
-            required: false,
-            description: "Invite key for unlocking a private claim (`INVITE_KEY_PATTERN`).",
-            schema: { type: "string", pattern: INVITE_KEY_REGEX_SOURCE, minLength: 1, maxLength: 128 },
-          },
-        ],
-        responses: buildResponsesForPath("/api/vs/{id}/activity", examples, schemas),
-      },
-    },
     "/api/vs/{id}/reasoning": {
       get: {
         operationId: PUBLIC_ENDPOINT_METADATA["/api/vs/{id}/reasoning"].operationId,
@@ -2016,8 +1900,6 @@ export function buildPublicOpenApiDocument(): YamlValue {
           "`{address}` must be a valid case-sensitive Stellar `G…` account or `C…` contract strkey (`parseAddressParam`). Private claim text fields are sanitized to empty strings on public reads.",
         ].join("\n"),
         "x-mimir-cache-control": PUBLIC_ENDPOINT_METADATA["/api/vs/user/{address}"].cacheControl,
-        "x-mimir-access-tier": "public_read",
-        "x-mimir-rate-limit-route": "/api/vs/user/[address]",
         parameters: [
           {
             name: "address",
@@ -2030,7 +1912,7 @@ export function buildPublicOpenApiDocument(): YamlValue {
             name: "refresh",
             in: "query",
             required: false,
-            description: "Set to `\"1\"` to force hydration from the contract before returning. Subject to a stricter `public_read` rate-limit bucket than cached reads.",
+            description: "Set to `\"1\"` to force hydration from the contract before returning.",
             schema: { type: "string", enum: ["1"] },
           },
         ],

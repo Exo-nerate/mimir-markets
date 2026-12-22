@@ -7,8 +7,7 @@
  * retry storm, and a recovered loop always returns to the base interval.
  */
 
-export const MIN_POLL_INTERVAL_MS = 5_000;
-export const MAX_POLL_INTERVAL_MS = 60_000;
+import { MAX_POLL_INTERVAL_MS } from "./pollingSchedule";
 
 /**
  * Delay before the next poll attempt.

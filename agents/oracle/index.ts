@@ -115,7 +115,6 @@ import {
   type SettlementRetryConfig,
 } from "../../lib/settlement-retry";
 import { classifyClaimsForOracle } from "../../lib/oracle/classify-claims";
-import { createClaimEvaluationStore } from "../../lib/oracle/claim-evaluation-store";
 // Explicit settlement outcome + named UNRESOLVABLE (refund) reasons (#99).
 import { applySettlementPolicy, describeDecision } from "../../lib/oracle/unresolvable-policy";
 import { unitsToUsdc, usdcToUnits, formatAtomicUsdc } from "../../lib/usdc";
@@ -208,12 +207,10 @@ async function throttledLLM(
   return callLLM(...args);
 }
 
-// Bounded, persistent dedupe for challenge evaluation. Keyed by claim id +
-// fingerprint (deadline, challenger count, pool) so changed odds/state trigger
-// re-evaluation; pruned when claims leave the challengeable window.
-const claimEvalStore = createClaimEvaluationStore({
-  stateDir: process.env.ORACLE_STATE_DIR?.trim() || undefined,
-});
+// Track challenged claims so we don't double-challenge across polls
+const challengedClaimIds = new Set<number>();
+// Track evaluated-but-not-challenged (to avoid repeated LLM calls)
+const evaluatedClaimIds = new Set<number>();
 const riskManager = new RiskManager();
 
 // ── Per-claim evidence retry budget ──────────────────────────────────────────
@@ -1003,25 +1000,25 @@ export async function settle(claim: ClaimOnChain, deps?: Partial<SettleDeps>): P
 async function challengeIfMispriced(claim: ClaimOnChain): Promise<void> {
   if (!AUTO_CHALLENGE) return;
 
-  // Skip: private, oracle created it, or already handled for this fingerprint.
+  // Skip: already challenged, already evaluated, private, oracle created it.
   // EXACT address comparison — a Stellar `G…` strkey is case-sensitive base32, so
   // the EVM `toLowerCase()` pairing would never match and the oracle would happily
   // challenge its own market.
-  if (!claimEvalStore.shouldChallenge(claim)) return;
-  if (!claimEvalStore.shouldEvaluate(claim)) return;
+  if (challengedClaimIds.has(claim.id)) return;
+  if (evaluatedClaimIds.has(claim.id)) return;
   if (claim.is_private) return;
   if (claim.creator === ORACLE_ADDR) return;
 
   // Skip: oracle is already in. No `hasChallenged` call — `get_claim` returned the
   // whole roster, so this is a field on data already in hand.
   if ((claim.challenger_addresses ?? []).includes(ORACLE_ADDR)) {
-    claimEvalStore.markChallenged(claim);
+    evaluatedClaimIds.add(claim.id);
     return;
   }
 
   // Skip: claim is full. `max_challengers` of 0 means unlimited.
   if (claim.max_challengers > 0 && claim.challenger_count >= claim.max_challengers) {
-    claimEvalStore.markEvaluated(claim);
+    evaluatedClaimIds.add(claim.id);
     return;
   }
 
@@ -1047,7 +1044,7 @@ async function challengeIfMispriced(claim: ClaimOnChain): Promise<void> {
 
   // Evaluate early
   console.log(`\n[challenge] Evaluating claim #${claim.id}: "${claim.question.slice(0, 60)}..."`);
-  claimEvalStore.markEvaluated(claim);
+  evaluatedClaimIds.add(claim.id);
 
   const evidence = await fetchEvidence(claim);
 
@@ -1091,7 +1088,7 @@ async function challengeIfMispriced(claim: ClaimOnChain): Promise<void> {
   // exactly this transfer of exactly this amount.
   const staked = await challengeClaim(ORACLE.signer, claim.id, stakeUsdc);
 
-  claimEvalStore.markChallenged(claim);
+  challengedClaimIds.add(claim.id);
   riskManager.recordChallenge(claim, stakeUsdc);
   console.log(`[challenge] ✓ Staked ${stakeUsdc} USDC — ${staked.explorerUrl ?? staked.txHash}`);
   console.log(`[challenge] Oracle: "${verdict.explanation.slice(0, 120)}"`);
@@ -1134,10 +1131,6 @@ async function poll(): Promise<void> {
 
   const { expiredActive, challengeable } = classifyClaimsForOracle(claims, now);
 
-  // Prune dedupe state for claims that left the challengeable window, so the
-  // store stays bounded and restarts don't carry dead entries.
-  claimEvalStore.prune(new Set(challengeable.map((c) => c.id)));
-
   const settled: number[]   = [];
   const challenged: number[] = [];
 
@@ -1155,12 +1148,11 @@ async function poll(): Promise<void> {
       // Challenge mispriced claims while the challenge window is open.
       // The contract allows up to `max_challengers` per claim, so ACTIVE claims
       // are still joinable — the duplicate-stake check happens inside the helper.
-      const wasChallenged = !claimEvalStore.shouldChallenge(claim);
-      if (wasChallenged) continue;
+      const before = challengedClaimIds.size;
       await withBackoff("oracle", () => challengeIfMispriced(claim), {
         policy: ORACLE_BACKOFF,
       });
-      if (!claimEvalStore.shouldChallenge(claim)) challenged.push(claim.id);
+      if (challengedClaimIds.size > before) challenged.push(claim.id);
     } catch (err) {
       console.error(`[oracle] Error on claim ${claim.id}:`, err);
     }

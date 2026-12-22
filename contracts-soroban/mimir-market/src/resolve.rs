@@ -26,8 +26,10 @@ use crate::fees;
 use crate::storage;
 use crate::claim_history;
 use crate::types::{
-Challenger, Claim, ClaimPreflight, ClaimState, Error, PayoutQuote, PreflightReason, ResolutionExpirationPolicy, TransitionKind, Verdict, WinnerSide, CHALLENGE_LOCK_SECONDS, MAX_CONFIDENCE, ORACLE_TIMELOCK_SECONDS, RESOLUTION_EXPIRY_SECONDS, VERDICT_VERSION_V1,
-
+    Challenger, Claim, ClaimPreflight, ClaimState, Error, PayoutQuote, PreflightReason,
+    ResolutionExpirationPolicy,
+    TransitionKind, Verdict, WinnerSide, CHALLENGE_LOCK_SECONDS, MAX_CONFIDENCE, ORACLE_TIMELOCK_SECONDS,
+    RESOLUTION_EXPIRY_SECONDS, VERDICT_VERSION_V1,
 };
 use crate::util;
 

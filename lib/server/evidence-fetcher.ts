@@ -13,17 +13,13 @@
  *      to Jina Reader (https://r.jina.ai/URL) which renders the page via a
  *      managed browser farm and returns markdown.
  *
- * Every body read on the direct, x402-paid and Jina paths is capped at
- * MAX_RESPONSE_BYTES (512 KiB); oversize throws EvidenceFetchError with
- * kind "too_large" and never falls back to another fetcher.
- *
  * The returned snapshot's `fetcher` field tells callers where the text came
  * from so they can adjust trust (e.g. oracle downgrades confidence when the
  * evidence came via Jina rather than a structured API).
  */
 
 import { checkRedirectHopPolicy, domainPolicyFromEnv } from "@/lib/research/ssrf";
-import { MAX_RESPONSE_BYTES, validateHop } from "@/lib/research/gateway";
+import { validateHop } from "@/lib/research/gateway";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_CHARS = 14_000;
@@ -74,57 +70,11 @@ export interface EvidenceSnapshot {
   payment?: EvidencePayment;
 }
 
-export type EvidenceFetchErrorKind = "too_large";
-
 export class EvidenceFetchError extends Error {
-  constructor(
-    message: string,
-    readonly statusCode?: number,
-    readonly kind?: EvidenceFetchErrorKind,
-  ) {
+  constructor(message: string, readonly statusCode?: number) {
     super(message);
     this.name = "EvidenceFetchError";
   }
-}
-
-function tooLargeError(limit: number): EvidenceFetchError {
-  return new EvidenceFetchError(
-    `Source response exceeded the ${limit}-byte limit (too_large)`,
-    undefined,
-    "too_large",
-  );
-}
-
-/**
- * Read a response body with a hard byte cap. Counts real bytes as chunks
- * arrive; Content-Length is only an early hint, never trusted. On overflow it
- * cancels the stream and throws a typed too_large error. Never truncates.
- */
-async function readBodyCapped(
-  response: Response,
-  limit: number = MAX_RESPONSE_BYTES,
-): Promise<string> {
-  const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > limit) {
-    await response.body?.cancel().catch(() => {});
-    throw tooLargeError(limit);
-  }
-  const reader = response.body?.getReader();
-  if (!reader) return ""; // null body = empty response
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > limit) {
-      await reader.cancel().catch(() => {});
-      throw tooLargeError(limit);
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
 }
 
 export interface FetchEvidenceOptions {
@@ -360,10 +310,9 @@ async function tryDirectFetch(
       return { ok: false, body: "", finalUrl: response.url || finalUrl, statusCode: response.status };
     }
 
-    const body = await readBodyCapped(response);
+    const body = await response.text();
     return { ok: true, body, finalUrl: response.url || finalUrl, statusCode: response.status };
-  } catch (err) {
-    if (err instanceof EvidenceFetchError && err.kind === "too_large") throw err;
+  } catch {
     return { ok: false, body: "", finalUrl };
   } finally {
     if (deadlineTimer) clearTimeout(deadlineTimer);
@@ -387,7 +336,7 @@ async function fetchViaHttp402(
   }
   if (!paid.response.ok) return null;
 
-  const raw = await readBodyCapped(paid.response);
+  const raw = await paid.response.text();
   const contentType = paid.response.headers.get("content-type") || "";
   const text = (/(html|xml)/i.test(contentType) ? stripHtml(raw) : raw)
     .trim()
@@ -433,7 +382,7 @@ async function fetchViaJina(
     );
   }
 
-  const raw = await readBodyCapped(response);
+  const raw = await response.text();
   // Jina returns markdown; first non-empty heading line is a decent title.
   const title = extractJinaTitle(raw);
   const text = raw.replace(/\s+\n/g, "\n").trim().slice(0, args.maxChars);
