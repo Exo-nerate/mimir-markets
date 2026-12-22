@@ -51,7 +51,11 @@ Source: `contracts-soroban/mimir-market/src/fees.rs`, mirrored off-chain in
   without iterating over individual claims.
 - Recipient classes are categorized into `FeeRecipientClass::Platform` (1) and
   `FeeRecipientClass::AgentOwner` (2). Each class tracks `accrued`, `claimed`, and
-  outstanding `collectible` liabilities independently.
+  outstanding `collectible` liabilities independently. If `claimed` ever exceeds
+  `accrued` (or either counter is negative), `get_fee_liability_summary()`,
+  `get_fee_liabilities()`, `get_fee_liability_by_class()`, and `fee_balance()`
+  fail closed with `Error::FeeLedgerInconsistent` instead of clamping to zero or
+  returning a negative outstanding balance.
 - Collectible fees (`accrued - claimed`) are strictly segregated from user
   principal held in custody:
   `user_principal = total_escrow_balance.saturating_sub(total_collectible_fees)`.

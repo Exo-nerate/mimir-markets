@@ -186,7 +186,12 @@ export const Errors = {
    * The required payout rounding policy is unsupported. Use a supported
    * preview version before submitting a pull; no funds or state are changed.
    */
-  51: {message:"UnsupportedRoundingPolicyVersion"}
+  51: {message:"UnsupportedRoundingPolicyVersion"},
+  /**
+   * A fee-ledger view detected an impossible accounting state where
+   * claimed fees exceed accrued fees for a recipient or recipient class.
+   */
+  52: {message:"FeeLedgerInconsistent"}
 }
 
 
